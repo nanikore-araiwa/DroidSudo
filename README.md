@@ -1,72 +1,74 @@
 # DroidSudo
 
-**DroidSudo** adalah proyek eksperimental untuk mengembangkan sistem autentikasi `sudo` pada Linux menggunakan persetujuan biometrik dari perangkat Android.
+**English** | [Bahasa Indonesia](README.id.md) | [简体中文](README.zh.md)
 
-Tujuan utama proyek ini adalah memungkinkan pengguna mengonfirmasi permintaan autentikasi Linux melalui sidik jari atau biometrik Android, sehingga proses autentikasi dapat dilakukan secara lebih praktis tanpa menghilangkan mekanisme keamanan yang sudah tersedia pada sistem.
+**DroidSudo** is an experimental project to develop a `sudo` authentication system on Linux using biometric approval from an Android device.
 
-> **Status proyek: Experimental / In Development**
+The main goal of this project is to allow users to confirm Linux authentication requests via Android fingerprint or biometrics, making the authentication process more convenient without removing the security mechanisms already available on the system.
+
+> **Project status: Experimental / In Development**
 >
-> Transport authentication telah berhasil diuji. Integrasi autentikasi biometrik Android dengan PAM dan sudo masih dalam tahap pengembangan.
+> Transport authentication has been successfully tested. Integration of Android biometric authentication with PAM and sudo is still under development.
 
 ---
 
-## 1. Tujuan Proyek
+## 1. Project Goals
 
-DroidSudo dikembangkan dengan beberapa tujuan:
+DroidSudo is developed with several goals:
 
-- Menggunakan perangkat Android sebagai perangkat persetujuan autentikasi.
-- Memanfaatkan Android BiometricPrompt untuk verifikasi biometrik.
-- Menggunakan Android Keystore untuk melindungi kunci kriptografi.
-- Menggunakan komunikasi terenkripsi antara perangkat Android dan komputer Linux.
-- Memverifikasi tanda tangan digital pada komputer sebelum memberikan persetujuan autentikasi.
-- Mengintegrasikan mekanisme persetujuan tersebut dengan PAM dan sudo.
-- Mempertahankan autentikasi password sebagai mekanisme fallback.
+- Use an Android device as an authentication approval device.
+- Leverage Android BiometricPrompt for biometric verification.
+- Use Android Keystore to protect cryptographic keys.
+- Use encrypted communication between the Android device and the Linux computer.
+- Verify digital signatures on the computer before granting authentication approval.
+- Integrate the approval mechanism with PAM and sudo.
+- Retain password authentication as a fallback mechanism.
 
-## 2. Gambaran Arsitektur
+## 2. Architecture Overview
 
-Secara konseptual, DroidSudo terdiri dari tiga komponen utama:
+Conceptually, DroidSudo consists of three main components:
 
 ### Android Application
 
-Aplikasi Android bertugas sebagai perangkat autentikasi dan persetujuan.
+The Android application acts as the authentication and approval device.
 
-Komponen yang dirancang meliputi:
+Designed components include:
 
-- Android BiometricPrompt untuk meminta verifikasi biometrik.
-- Android Keystore untuk menyimpan kunci kriptografi.
-- `DroidSudoDeviceKey` sebagai kunci yang dilindungi autentikasi biometrik.
-- `DroidSudoTransportKey` untuk kebutuhan autentikasi transport.
-- Komunikasi TLS dengan komputer Linux.
+- Android BiometricPrompt to request biometric verification.
+- Android Keystore to store cryptographic keys.
+- `DroidSudoDeviceKey` as a key protected by biometric authentication.
+- `DroidSudoTransportKey` for transport authentication needs.
+- TLS communication with the Linux computer.
 
 ### Linux Server
 
-Server Linux bertugas menangani komunikasi dengan perangkat Android.
+The Linux server handles communication with the Android device.
 
-Tanggung jawabnya meliputi:
+Its responsibilities include:
 
-- Menerima koneksi TLS.
-- Menangani proses pairing.
-- Mengirim challenge autentikasi.
-- Memverifikasi tanda tangan ECDSA.
-- Memeriksa masa berlaku challenge.
-- Mencegah penggunaan ulang challenge (replay protection).
+- Accepting TLS connections.
+- Handling the pairing process.
+- Sending authentication challenges.
+- Verifying ECDSA signatures.
+- Checking challenge validity.
+- Preventing challenge reuse (replay protection).
 
 ### Linux Authentication Integration
 
-Komponen ini dirancang untuk menghubungkan permintaan autentikasi sudo dengan proses persetujuan Android.
+This component is designed to connect sudo authentication requests with the Android approval process.
 
-Komponen yang sedang dikembangkan meliputi:
+Components under development include:
 
 - PAM module.
 - Local daemon.
 - Sudo approval plugin.
-- Mekanisme pengiriman dan verifikasi hasil persetujuan.
+- Mechanism for sending and verifying approval results.
 
-Integrasi ini belum aktif sebagai mekanisme autentikasi sudo produksi.
+This integration is not yet active as a production sudo authentication mechanism.
 
-## 3. Teknologi yang Digunakan
+## 3. Technologies Used
 
-| Komponen | Teknologi |
+| Component | Technology |
 |---|---|
 | Android application | Kotlin |
 | Android biometric | Android BiometricPrompt |
@@ -79,95 +81,95 @@ Integrasi ini belum aktif sebagai mekanisme autentikasi sudo produksi.
 | Native Linux module | C |
 | Cryptographic library | OpenSSL |
 
-## 4. Status Pengembangan
+## 4. Development Status
 
 ### Transport Authentication
 
-**Status: Berhasil diuji**
+**Status: Successfully tested**
 
-Fitur yang telah berhasil diuji:
+Features that have been successfully tested:
 
-- Pairing transport key.
-- Pertukaran challenge.
-- Penandatanganan challenge menggunakan ECDSA.
-- Verifikasi tanda tangan pada komputer Linux.
-- Penolakan challenge yang telah digunakan kembali.
-- Penanganan challenge kedaluwarsa.
-- Session token dan polling status.
+- Transport key pairing.
+- Challenge exchange.
+- Challenge signing using ECDSA.
+- Signature verification on the Linux computer.
+- Rejection of reused challenges.
+- Handling of expired challenges.
+- Session token and status polling.
 
-Pengujian ini membuktikan mekanisme komunikasi dan verifikasi kriptografi pada jalur pengujian. Hal tersebut belum membuktikan integrasi autentikasi sudo telah selesai.
+These tests prove the communication and cryptographic verification mechanism on the test path. They do not prove that sudo authentication integration has been completed.
 
 ### Biometric Authentication
 
-**Status: Belum selesai**
+**Status: Not completed**
 
-Komponen yang telah menjadi bagian dari desain:
+Components that are part of the design:
 
 - Android BiometricPrompt.
-- `DroidSudoDeviceKey` dengan perlindungan autentikasi biometrik.
-- Penggunaan Android Keystore.
-- Penandatanganan challenge menggunakan ECDSA.
+- `DroidSudoDeviceKey` with biometric authentication protection.
+- Use of Android Keystore.
+- Challenge signing using ECDSA.
 
-Pengujian end-to-end dari permintaan autentikasi sudo hingga persetujuan biometrik Android belum berhasil dibuktikan.
+End-to-end testing from a sudo authentication request to Android biometric approval has not yet been successfully demonstrated.
 
 ### Linux PAM Integration
 
-**Status: Eksperimental**
+**Status: Experimental**
 
-Pengembangan dan pengujian diagnostik telah dilakukan pada:
+Development and diagnostic testing have been carried out on:
 
 - PAM context probe.
-- Pengambilan informasi konteks proses.
-- Pembuatan request fingerprint.
-- Pengujian perilaku PAM secara terisolasi.
+- Process context information retrieval.
+- Request fingerprint generation.
+- Isolated PAM behavior testing.
 
-Modul diagnostik tersebut belum menjadi mekanisme autentikasi produksi dan belum terintegrasi dengan persetujuan biometrik Android.
+The diagnostic module is not a production authentication mechanism and is not yet integrated with Android biometric approval.
 
 ### Sudo Approval Plugin
 
-**Status: Eksperimental**
+**Status: Experimental**
 
-Sebuah approval plugin diagnostik telah dibuat untuk mempelajari antarmuka approval plugin sudo.
+A diagnostic approval plugin has been created to study the sudo approval plugin interface.
 
-Pengujian mencakup pengambilan informasi pengguna dan metadata perintah.
+Testing includes retrieving user information and command metadata.
 
-Plugin diagnostik tersebut bukan mekanisme autentikasi biometrik dan tidak boleh dianggap sebagai pengamanan sudo yang siap digunakan.
+The diagnostic plugin is not a biometric authentication mechanism and must not be considered a ready-to-use sudo security mechanism.
 
 ### Local Daemon
 
-**Status: Eksperimental**
+**Status: Experimental**
 
-Local daemon telah dikembangkan untuk mempelajari komunikasi lokal melalui Unix domain socket.
+A local daemon has been developed to study local communication via Unix domain sockets.
 
-Pengembangan mencakup:
+Development includes:
 
-- Pemeriksaan identitas proses melalui `SO_PEERCRED`.
-- Pembatasan akses socket.
-- Pemeriksaan kepemilikan direktori dan socket.
-- Validasi metadata socket.
-- Penanganan koneksi lokal.
+- Process identity checks via `SO_PEERCRED`.
+- Socket access restriction.
+- Directory and socket ownership checks.
+- Socket metadata validation.
+- Local connection handling.
 
-Jalur komunikasi ini belum terhubung dengan alur persetujuan biometrik yang lengkap.
+This communication path is not yet connected to the full biometric approval flow.
 
-## 5. Keamanan
+## 5. Security
 
-Keamanan merupakan bagian penting dari rancangan DroidSudo.
+Security is an important part of the DroidSudo design.
 
-Beberapa prinsip yang digunakan:
+Several principles are used:
 
-- Kunci privat tidak dikirim melalui jaringan.
-- Kunci autentikasi biometrik disimpan menggunakan Android Keystore.
-- Komunikasi perangkat menggunakan TLS.
-- Challenge digunakan untuk mengurangi risiko replay attack.
-- Tanda tangan digital diverifikasi di sisi komputer.
-- Akses ke Unix domain socket dibatasi.
-- Password fallback tetap dipertahankan.
+- Private keys are never sent over the network.
+- Biometric authentication keys are stored using Android Keystore.
+- Device communication uses TLS.
+- Challenges are used to reduce replay attack risk.
+- Digital signatures are verified on the computer side.
+- Access to the Unix domain socket is restricted.
+- Password fallback is retained.
 
-Implementasi keamanan tersebut masih membutuhkan pengujian integrasi dan audit sebelum dapat digunakan sebagai mekanisme autentikasi sudo sehari-hari.
+These security implementations still require integration testing and auditing before they can be used as an everyday sudo authentication mechanism.
 
-## 6. Struktur Proyek
+## 6. Project Structure
 
-Struktur utama repository:
+Main repository structure:
 
 ```text
 DroidSudo/
@@ -188,38 +190,38 @@ DroidSudo/
 └── README.md
 ```
 
-Keterangan:
+Notes:
 
-- `app/` — kode aplikasi Android.
-- `linux/approval/` — eksperimen sudo approval plugin.
-- `linux/config/` — konfigurasi dan material sertifikat server.
-- `linux/daemon/` — implementasi daemon Linux.
-- `linux/pam/` — modul PAM dan komponen diagnostik.
-- `protocol/` — dokumentasi dan rancangan protokol komunikasi.
-- `backup/` — direktori backup pengembangan.
+- `app/` — Android application code.
+- `linux/approval/` — sudo approval plugin experiments.
+- `linux/config/` — server configuration and certificate material.
+- `linux/daemon/` — Linux daemon implementation.
+- `linux/pam/` — PAM module and diagnostic components.
+- `protocol/` — communication protocol documentation and design.
+- `backup/` — development backup directory.
 
 ## Build Android Application
 
-### Persyaratan
+### Requirements
 
 - Android Studio
 - Android SDK
-- JDK yang kompatibel dengan konfigurasi Gradle proyek
+- JDK compatible with the project's Gradle configuration
 
-Clone repository:
+Clone the repository:
 
 ```bash
 git clone https://github.com/nanikore-araiwa/DroidSudo.git
 cd DroidSudo
 ```
 
-Build APK debug:
+Build the debug APK:
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-APK hasil build biasanya tersedia di:
+The resulting APK is usually available at:
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
@@ -227,43 +229,43 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 7. Roadmap
 
-Tahapan pengembangan berikutnya:
+Next development stages:
 
-1. Menyelesaikan protokol autentikasi biometrik yang terhubung dengan permintaan PAM.
-2. Mengirim challenge autentikasi dari komputer Linux ke Android.
-3. Menampilkan BiometricPrompt ketika ada permintaan autentikasi.
-4. Menandatangani challenge menggunakan `DroidSudoDeviceKey`.
-5. Memverifikasi tanda tangan biometrik di komputer Linux.
-6. Menghubungkan hasil verifikasi dengan proses autentikasi PAM secara aman.
-7. Mengembangkan mekanisme komunikasi antara PAM, local daemon, dan server.
-8. Menguji penolakan biometrik, kegagalan jaringan, timeout, challenge kedaluwarsa, dan replay attack.
-9. Melakukan pengujian keamanan dan integrasi secara terisolasi.
-10. Menguji integrasi sudo dengan tetap mempertahankan password fallback.
+1. Complete the biometric authentication protocol connected to PAM requests.
+2. Send authentication challenges from the Linux computer to Android.
+3. Display BiometricPrompt when an authentication request arrives.
+4. Sign the challenge using `DroidSudoDeviceKey`.
+5. Verify the biometric signature on the Linux computer.
+6. Securely connect the verification result with the PAM authentication process.
+7. Develop the communication mechanism between PAM, the local daemon, and the server.
+8. Test biometric rejection, network failure, timeout, expired challenges, and replay attacks.
+9. Perform security and integration testing in isolation.
+10. Test sudo integration while retaining password fallback.
 
-**Catatan:** Integrasi dengan `/etc/pam.d/sudo` tidak boleh diaktifkan sebelum seluruh jalur autentikasi dan mekanisme pemulihannya telah diuji.
+**Note:** Integration with `/etc/pam.d/sudo` must not be enabled before the entire authentication path and recovery mechanisms have been tested.
 
-## 8. Status Konfigurasi Pengembangan
+## 8. Development Configuration Status
 
-Pengujian Linux sebelumnya telah dihentikan dan konfigurasi sistem dikembalikan ke kondisi normal.
+Previous Linux testing has been stopped and the system configuration has been returned to its normal state.
 
-Kondisi terakhir:
+Last known state:
 
-- Tidak ada daemon pengujian DroidSudo yang berjalan.
-- Socket pengujian telah dihapus.
-- Aturan firewall khusus pengujian port `47832` telah dihapus.
-- Konfigurasi `/etc/pam.d/sudo` tidak diubah.
-- Konfigurasi `/etc/sudo.conf` telah dikembalikan ke konfigurasi bawaan.
-- Password authentication tetap menjadi mekanisme sudo yang digunakan.
+- No DroidSudo test daemon is running.
+- Test sockets have been removed.
+- Custom firewall rules for test port `47832` have been removed.
+- `/etc/pam.d/sudo` configuration has not been modified.
+- `/etc/sudo.conf` has been restored to its default configuration.
+- Password authentication remains the sudo mechanism in use.
 
-Source code hasil pengembangan tetap tersimpan dalam repository.
+The development source code remains stored in the repository.
 
 ## 9. Disclaimer
 
-DroidSudo merupakan proyek eksperimental dan belum ditujukan untuk penggunaan produksi.
+DroidSudo is an experimental project and is not intended for production use.
 
-Jangan mengaktifkan integrasi PAM atau sudo sebelum mekanisme autentikasi, validasi tanda tangan, penanganan kegagalan, dan pemulihan akses telah diuji secara menyeluruh.
+Do not enable PAM or sudo integration before the authentication mechanism, signature validation, failure handling, and access recovery have been thoroughly tested.
 
-Pengguna harus tetap memiliki akses autentikasi alternatif agar tidak kehilangan akses administratif ke sistem Linux.
+Users must retain access to alternative authentication so they do not lose administrative access to the Linux system.
 
 ## 10. Repository
 
@@ -275,6 +277,6 @@ GitHub:
 
 *DroidSudo — Experimental Android Biometric Authorization for Linux sudo.*
 
-## Lisensi
+## License
 
-Repository ini belum menetapkan lisensi perangkat lunak. Hak penggunaan, modifikasi, dan distribusi kode belum diberikan melalui lisensi open-source. Ketentuan tersebut perlu ditetapkan secara resmi oleh pemegang hak cipta.
+This repository has not yet established a software license. Rights to use, modify, and distribute the code have not been granted through an open-source license. Those terms need to be formally established by the copyright holder.
