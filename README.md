@@ -93,6 +93,35 @@ DroidSudo/
 └── README.md
 ```
 
+## Status Proyek
+### Transport authentication
+Berhasil diuji
+
+- Pairing transport key berhasil.
+- Verifikasi ECDSA berhasil.
+- Replay protection diuji.
+- Challenge kedaluwarsa diuji.
+- Session token dan polling status berhasil.
+  Biometric authentication
+  Belum selesai
+- Kunci biometrik Android sudah menjadi bagian desain.
+- Belum ada bukti pengujian biometrik end-to-end melalui jalur PAM.
+  Integrasi PAM / sudo
+  Belum aktif
+- Belum mengubah /etc/pam.d/sudo.
+- sudo_integration masih disabled.
+- Password fallback tetap dipertahankan.
+
+
+## TODO yang diketahui dari status arsitektur
+1. Membuat challenge biometrik khusus untuk permintaan autentikasi PAM.
+2. Mengirim challenge ke Android dan menampilkan BiometricPrompt.
+3. Menandatangani challenge menggunakan kunci biometrik DroidSudoDeviceKey.
+4. Memverifikasi tanda tangan di PC menggunakan public key biometrik.
+5. Membuat mekanisme lokal yang aman untuk menghubungkan hasil verifikasi dengan PAM.
+6. Menguji kegagalan koneksi, challenge kedaluwarsa, replay, dan penolakan biometrik.
+7. Baru setelah itu menguji integrasi PAM dan mempertahankan password fallback.
+
 ## Development
 
 ### Requirements
