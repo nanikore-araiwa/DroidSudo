@@ -1,50 +1,63 @@
-
-import grp
 import json
 import os
 import socket
 import socketserver
 import stat
 import struct
-import threading
 from pathlib import Path
 
 
 SOCKET_DIR = Path("/run/droidsudo")
 SOCKET_PATH = SOCKET_DIR / "daemon.sock"
 
-SOCKET_GROUP = "users"
-ALLOWED_UID = 1000
+ALLOWED_UID = 0
 
 MAX_REQUEST_SIZE = 4096
 CLIENT_TIMEOUT = 5
 
-shutdown_event = threading.Event()
-
 
 def prepare_socket_directory():
-    if not SOCKET_DIR.exists():
+    try:
+        info = SOCKET_DIR.lstat()
+    except FileNotFoundError:
         SOCKET_DIR.mkdir(mode=0o755)
-
-    info = SOCKET_DIR.lstat()
+        info = SOCKET_DIR.lstat()
 
     if not stat.S_ISDIR(info.st_mode):
-        raise RuntimeError("Socket path is not a directory.")
+        raise RuntimeError("Socket path is not a real directory.")
 
     if info.st_uid != 0:
         raise RuntimeError("Socket directory must be owned by root.")
 
+    if info.st_mode & 0o022:
+        raise RuntimeError(
+            "Socket directory must not be group/world writable."
+        )
+
     os.chmod(SOCKET_DIR, 0o755)
 
 
+def get_peer_executable(pid):
+    try:
+        return os.readlink(f"/proc/{pid}/exe")
+    except OSError:
+        return "unknown"
+
+
 class DroidSudoHandler(socketserver.StreamRequestHandler):
+
+    def send_response(self, response):
+        data = (
+            json.dumps(response, separators=(",", ":")) + "\n"
+        ).encode("utf-8")
+
+        self.wfile.write(data)
+        self.wfile.flush()
 
     def handle(self):
         self.request.settimeout(CLIENT_TIMEOUT)
 
         try:
-            # Linux SO_PEERCRED:
-            # PID, UID, GID dari proses yang membuka socket.
             credentials = self.request.getsockopt(
                 socket.SOL_SOCKET,
                 socket.SO_PEERCRED,
@@ -52,11 +65,13 @@ class DroidSudoHandler(socketserver.StreamRequestHandler):
             )
 
             pid, uid, gid = struct.unpack("3i", credentials)
+            executable = get_peer_executable(pid)
 
+            # The PAM IPC socket is root-only.
             if uid != ALLOWED_UID:
                 self.send_response({
                     "ok": False,
-                    "error": "Unauthorized local user."
+                    "error": "Unauthorized peer credentials."
                 })
                 return
 
@@ -88,6 +103,7 @@ class DroidSudoHandler(socketserver.StreamRequestHandler):
                     "peer_uid": uid,
                     "peer_gid": gid,
                     "peer_pid": pid,
+                    "peer_executable": executable,
                     "sudo_integration": False
                 }
 
@@ -106,7 +122,9 @@ class DroidSudoHandler(socketserver.StreamRequestHandler):
             self.send_response(response)
 
             print(
-                f"[LOCAL] UID={uid} PID={pid} Action={action}"
+                f"[LOCAL] UID={uid} GID={gid} "
+                f"PID={pid} EXE={executable} ACTION={action}",
+                flush=True
             )
 
         except (
@@ -116,13 +134,10 @@ class DroidSudoHandler(socketserver.StreamRequestHandler):
             UnicodeDecodeError,
             json.JSONDecodeError
         ) as error:
-            print(f"[LOCAL] Request rejected: {error}")
-
-    def send_response(self, response):
-        self.wfile.write(
-            (json.dumps(response) + "\n").encode("utf-8")
-        )
-        self.wfile.flush()
+            print(
+                f"[LOCAL] Request rejected: {error}",
+                flush=True
+            )
 
 
 class DroidSudoUnixServer(
@@ -141,44 +156,52 @@ def main():
 
     prepare_socket_directory()
 
+    # Never silently replace an existing socket.
     if SOCKET_PATH.exists() or SOCKET_PATH.is_symlink():
         raise RuntimeError(
             f"Socket already exists: {SOCKET_PATH}. "
             "Inspect it before removing anything."
         )
 
-    group = grp.getgrnam(SOCKET_GROUP)
-
-    server = DroidSudoUnixServer(
-        str(SOCKET_PATH),
-        DroidSudoHandler
-    )
+    # Create the socket with restrictive permissions from the start.
+    previous_umask = os.umask(0o177)
 
     try:
-        os.chown(
-            SOCKET_PATH,
-            0,
-            group.gr_gid
+        server = DroidSudoUnixServer(
+            str(SOCKET_PATH),
+            DroidSudoHandler
         )
+    finally:
+        os.umask(previous_umask)
 
-        os.chmod(
-            SOCKET_PATH,
-            0o660
-        )
+    socket_info = None
+
+    try:
+        os.chown(SOCKET_PATH, 0, 0)
+        os.chmod(SOCKET_PATH, 0o600)
 
         socket_info = SOCKET_PATH.lstat()
+
+        if (
+            not stat.S_ISSOCK(socket_info.st_mode)
+            or socket_info.st_uid != 0
+            or socket_info.st_gid != 0
+            or stat.S_IMODE(socket_info.st_mode) != 0o600
+        ):
+            raise RuntimeError("Socket permissions verification failed.")
 
         print("=" * 50)
         print("DROID SUDO LOCAL DAEMON")
         print("=" * 50)
         print(f"Socket: {SOCKET_PATH}")
-        print(f"Owner: root:{SOCKET_GROUP}")
-        print("Permission: 0660")
-        print(f"Allowed UID: {ALLOWED_UID}")
+        print("Owner: root:root")
+        print("Permission: 0600")
+        print(f"Allowed peer UID: {ALLOWED_UID}")
         print("Mode: SOCKET TEST ONLY")
         print("Sudo integration: DISABLED")
+        print("Authentication approval: DISABLED")
         print("Waiting for local connections...")
-        print("=" * 50)
+        print("=" * 50, flush=True)
 
         server.serve_forever()
 
@@ -192,17 +215,18 @@ def main():
             current_info = SOCKET_PATH.lstat()
 
             if (
-                stat.S_ISSOCK(current_info.st_mode)
+                socket_info is not None
+                and stat.S_ISSOCK(current_info.st_mode)
                 and current_info.st_ino == socket_info.st_ino
+                and current_info.st_dev == socket_info.st_dev
             ):
                 SOCKET_PATH.unlink()
 
-        except (FileNotFoundError, UnboundLocalError):
+        except FileNotFoundError:
             pass
 
-        print("Local daemon stopped.")
+        print("Local daemon stopped.", flush=True)
 
 
 if __name__ == "__main__":
     main()
-

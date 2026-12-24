@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <syslog.h>
+#include <sys/types.h>
 
 #include <unistd.h>
 #include <errno.h>
@@ -15,23 +16,37 @@
 #include <string.h>
 #include <stddef.h>
 
-#define SOCKET_PATH "/run/droidsudo/daemon.sock"
+#define SOCKET_DIR "/run/droidsudo"
+#define SOCKET_PATH SOCKET_DIR "/daemon.sock"
+
 #define MAX_RESPONSE 4096
 #define SOCKET_TIMEOUT 2
 
 static int check_daemon(void)
 {
-    struct stat st;
+    struct stat dir_st;
+    struct stat socket_st;
 
-    /* Verify socket file metadata. */
-    if (lstat(SOCKET_PATH, &st) != 0) {
+    /* Validate the parent directory. */
+    if (lstat(SOCKET_DIR, &dir_st) != 0) {
         return -1;
     }
 
-    if (!S_ISSOCK(st.st_mode) ||
-        st.st_uid != 0 ||
-        st.st_gid != 0 ||
-        (st.st_mode & 0777) != 0600) {
+    if (!S_ISDIR(dir_st.st_mode) ||
+        dir_st.st_uid != 0 ||
+        (dir_st.st_mode & 0022) != 0) {
+        return -1;
+    }
+
+    /* Validate socket metadata. */
+    if (lstat(SOCKET_PATH, &socket_st) != 0) {
+        return -1;
+    }
+
+    if (!S_ISSOCK(socket_st.st_mode) ||
+        socket_st.st_uid != 0 ||
+        socket_st.st_gid != 0 ||
+        (socket_st.st_mode & 0777) != 0600) {
         return -1;
     }
 
@@ -46,11 +61,13 @@ static int check_daemon(void)
         .tv_usec = 0
     };
 
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO,
-               &timeout, sizeof(timeout));
-
-    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO,
-               &timeout, sizeof(timeout));
+    if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO,
+                   &timeout, sizeof(timeout)) != 0 ||
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO,
+                   &timeout, sizeof(timeout)) != 0) {
+        close(fd);
+        return -1;
+    }
 
     struct sockaddr_un addr = {0};
 
@@ -66,11 +83,15 @@ static int check_daemon(void)
 
     const char request[] = "{\"action\":\"ping\"}\n";
     size_t sent = 0;
-    size_t request_len = sizeof(request) - 1;
+    const size_t request_len = sizeof(request) - 1;
 
     while (sent < request_len) {
-        ssize_t n = send(fd, request + sent,
-                         request_len - sent, MSG_NOSIGNAL);
+        ssize_t n = send(
+            fd,
+            request + sent,
+            request_len - sent,
+            MSG_NOSIGNAL
+        );
 
         if (n <= 0) {
             close(fd);
@@ -85,8 +106,12 @@ static int check_daemon(void)
     int complete = 0;
 
     while (received < sizeof(response) - 1) {
-        ssize_t n = recv(fd, response + received,
-                         sizeof(response) - 1 - received, 0);
+        ssize_t n = recv(
+            fd,
+            response + received,
+            sizeof(response) - 1 - received,
+            0
+        );
 
         if (n <= 0) {
             break;
@@ -115,11 +140,12 @@ static int check_daemon(void)
 
     response[received] = '\0';
 
-    /* Validate the expected test-only daemon response. */
-    if (strstr(response, "\"ok\": true") == NULL ||
-        strstr(response, "\"service\": \"DroidSudo Local Daemon\"") == NULL ||
-        strstr(response, "\"mode\": \"socket_test_only\"") == NULL ||
-        strstr(response, "\"sudo_integration\": false") == NULL) {
+    /* Validate the expected test-only response. */
+    if (strstr(response, "\"ok\":true") == NULL ||
+        strstr(response, "\"service\":\"DroidSudo Local Daemon\"") == NULL ||
+        strstr(response, "\"mode\":\"socket_test_only\"") == NULL ||
+        strstr(response, "\"peer_uid\":0") == NULL ||
+        strstr(response, "\"sudo_integration\":false") == NULL) {
         return -1;
     }
 
@@ -138,11 +164,17 @@ PAM_EXTERN int pam_sm_authenticate(
     (void)argv;
 
     if (check_daemon() == 0) {
-        pam_syslog(pamh, LOG_INFO,
-                   "DroidSudo probe: daemon communication successful");
+        pam_syslog(
+            pamh,
+            LOG_INFO,
+            "DroidSudo probe: root-only daemon communication successful"
+        );
     } else {
-        pam_syslog(pamh, LOG_WARNING,
-                   "DroidSudo probe: daemon unavailable or invalid response");
+        pam_syslog(
+            pamh,
+            LOG_WARNING,
+            "DroidSudo probe: daemon unavailable or invalid response"
+        );
     }
 
     /*

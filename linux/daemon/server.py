@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 
 HOST = "0.0.0.0"
-PORT = 47831
+PORT = 47832
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 CERT_FILE = BASE_DIR / "linux/config/server.crt"
@@ -254,69 +254,85 @@ def verify_test_signature(request):
             "error": "Invalid signature."
         }
 
-    # Challenge dikonsumsi secara atomik.
-    # Percobaan berikutnya dengan ID yang sama akan ditolak.
+    # Seluruh proses verifikasi dilindungi lock:
+    # challenge tidak dapat diverifikasi secara bersamaan.
     with challenge_lock:
-        challenge = pending_challenges.pop(
-            challenge_id,
-            None
-        )
+        challenge = pending_challenges.get(challenge_id)
 
-    if challenge is None:
-        return {
-            "ok": False,
-            "error": "Challenge not found, expired, or already used."
-        }
-
-    if time.time() >= challenge["expires_at"]:
-        return {
-            "ok": False,
-            "error": "Challenge expired."
-        }
-
-    try:
-        signature = base64.b64decode(
-            encoded_signature,
-            validate=True
-        )
-
-        # Pastikan public key yang terpasang masih sama
-        # dengan public key ketika challenge dibuat.
-        current_public_key, current_public_key_der = (
-            load_paired_public_key()
-        )
-
-        if not secrets.compare_digest(
-            current_public_key_der,
-            challenge["public_key_der"]
-        ):
-            print("[VERIFY] Paired public key changed.")
+        if challenge is None:
             return {
                 "ok": False,
-                "error": "Paired public key changed. Create a new challenge."
+                "error": "Challenge not found, expired, or already used."
             }
 
-        # Verifikasi menggunakan public key yang disimpan
-        # bersama challenge, bukan kunci hasil pembacaan ulang.
-        challenge["public_key"].verify(
-            signature,
-            challenge["payload"],
-            ec.ECDSA(hashes.SHA256())
-        )
+        if time.time() >= challenge["expires_at"]:
+            pending_challenges.pop(challenge_id, None)
+            return {
+                "ok": False,
+                "error": "Challenge expired."
+            }
 
-    except InvalidSignature:
-        print("[VERIFY] Invalid signature.")
-        return {
-            "ok": False,
-            "error": "Signature verification failed."
-        }
+        try:
+            signature = base64.b64decode(
+                encoded_signature,
+                validate=True
+            )
 
-    except Exception as error:
-        print(f"[VERIFY] Rejected: {error}")
-        return {
-            "ok": False,
-            "error": "Signature verification could not be completed."
-        }
+            # Pastikan public key yang terpasang masih sama.
+            current_public_key, current_public_key_der = (
+                load_paired_public_key()
+            )
+
+            if not secrets.compare_digest(
+                current_public_key_der,
+                challenge["public_key_der"]
+            ):
+                pending_challenges.pop(challenge_id, None)
+                print("[VERIFY] Paired public key changed.")
+                return {
+                    "ok": False,
+                    "error": "Paired public key changed. Create a new challenge."
+                }
+
+            challenge["public_key"].verify(
+                signature,
+                challenge["payload"],
+                ec.ECDSA(hashes.SHA256())
+            )
+
+        except InvalidSignature:
+            challenge["failed_attempts"] = (
+                challenge.get("failed_attempts", 0) + 1
+            )
+
+            remaining = max(
+                0,
+                3 - challenge["failed_attempts"]
+            )
+
+            print(
+                f"[VERIFY] Invalid signature. "
+                f"Attempts remaining: {remaining}"
+            )
+
+            if remaining == 0:
+                pending_challenges.pop(challenge_id, None)
+
+            return {
+                "ok": False,
+                "error": "Signature verification failed.",
+                "attempts_remaining": remaining
+            }
+
+        except Exception as error:
+            print(f"[VERIFY] Rejected: {error}")
+            return {
+                "ok": False,
+                "error": "Signature verification could not be completed."
+            }
+
+        # Challenge hanya dikonsumsi setelah verifikasi berhasil.
+        pending_challenges.pop(challenge_id, None)
 
     fingerprint = challenge["fingerprint"]
 
