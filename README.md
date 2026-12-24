@@ -208,16 +208,22 @@ Keterangan:
 
 Clone repository:
 
+```bash
 git clone https://github.com/nanikore-araiwa/DroidSudo.git
 cd DroidSudo
+```
 
 Build APK debug:
 
+```bash
 ./gradlew assembleDebug
+```
 
 APK hasil build biasanya tersedia di:
 
+```text
 app/build/outputs/apk/debug/app-debug.apk
+```
 
 ## 7. Roadmap
 
@@ -269,5 +275,6 @@ GitHub:
 
 *DroidSudo — Experimental Android Biometric Authorization for Linux sudo.*
 
-Lisensi
+## Lisensi
+
 Repository ini belum menetapkan lisensi perangkat lunak. Hak penggunaan, modifikasi, dan distribusi kode belum diberikan melalui lisensi open-source. Ketentuan tersebut perlu ditetapkan secara resmi oleh pemegang hak cipta.
