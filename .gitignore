@@ -1,0 +1,43 @@
+# Android / Gradle
+.gradle/
+.kotlin/
+**/build/
+local.properties
+.idea/
+*.iml
+
+# Build outputs
+*.apk
+*.aab
+*.so
+*.pyc
+__pycache__/
+
+# Python environments
+.venv/
+venv/
+
+# Local backups
+/backup/
+
+# Private keys and credentials
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*_private*
+.env
+.env.*
+
+# Device-specific pairing data
+linux/config/phone_public_key.b64
+
+# Local test executables
+linux/pam/pam_test
+
+# Git
+.DS_Store
+
+# Temporary pre-Git backup
+.gitignore.before-github
